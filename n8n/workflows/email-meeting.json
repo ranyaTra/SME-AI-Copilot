@@ -1,0 +1,93 @@
+{
+  "name": "SBS — Email Summary & Meeting Booking",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email-summary",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-email",
+      "name": "Email Summary Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 220],
+      "webhookId": "email-summary"
+    },
+    {
+      "parameters": {
+        "fromEmail": "sales@pixelcraft.tn",
+        "toEmail": "={{ $json.body.email }}",
+        "subject": "Your conversation summary with PixelCraft",
+        "html": "<h2>Hi {{ $json.body.name }},</h2><p>Here's a summary of what we discussed:</p><blockquote>{{ $json.body.summary }}</blockquote><p>Ready to take the next step? Book your free discovery call here: <a href='https://calendly.com/pixelcraft'>Book a call</a></p><p>Best,<br>The PixelCraft Team</p>",
+        "options": {}
+      },
+      "id": "send-summary",
+      "name": "Send Summary Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [460, 220]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\": \"summary sent\"}"
+      },
+      "id": "respond-email",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 220]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "book-meeting",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-meeting",
+      "name": "Book Meeting Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 420],
+      "webhookId": "book-meeting"
+    },
+    {
+      "parameters": {
+        "start": "={{ $json.body.preferred_time }}",
+        "end": "={{ $json.body.preferred_time }}",
+        "additionalFields": {
+          "summary": "Discovery Call — {{ $json.body.name }}",
+          "attendees": ["={{ $json.body.email }}"]
+        }
+      },
+      "id": "create-event",
+      "name": "Create Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [460, 420]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\": \"meeting booked\", \"time\": \"{{ $json.body.preferred_time }}\"}"
+      },
+      "id": "respond-meeting",
+      "name": "Respond Meeting OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 420]
+    }
+  ],
+  "connections": {
+    "Email Summary Webhook": { "main": [[{ "node": "Send Summary Email", "type": "main", "index": 0 }]] },
+    "Send Summary Email": { "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]] },
+    "Book Meeting Webhook": { "main": [[{ "node": "Create Calendar Event", "type": "main", "index": 0 }]] },
+    "Create Calendar Event": { "main": [[{ "node": "Respond Meeting OK", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["smart-business-suite"]
+}

@@ -1,0 +1,107 @@
+{
+  "name": "SBS — Social Media Post Scheduler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-post",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-social",
+      "name": "Social Post Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "social-post"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the full post text by combining caption + hashtags\nconst body = $input.first().json.body;\nconst caption = body.caption || '';\nconst hashtags = Array.isArray(body.hashtags) ? body.hashtags.join(' ') : '';\nconst fullPost = `${caption}\\n\\n${hashtags}`;\nreturn [{ json: { platform: body.platform, fullPost, best_time: body.best_time } }];"
+      },
+      "id": "format-post",
+      "name": "Format Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            { "outputKey": "instagram", "conditions": { "options": {}, "conditions": [{ "leftValue": "={{ $json.platform }}", "rightValue": "instagram", "operator": { "type": "string", "operation": "equals" } }] } },
+            { "outputKey": "facebook", "conditions": { "options": {}, "conditions": [{ "leftValue": "={{ $json.platform }}", "rightValue": "facebook", "operator": { "type": "string", "operation": "equals" } }] } }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-platform",
+      "name": "Route by Platform",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v19.0/{{ $env.IG_BUSINESS_ID }}/media",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "caption", "value": "={{ $json.fullPost }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "post-instagram",
+      "name": "Post to Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [900, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v19.0/{{ $env.FB_PAGE_ID }}/feed",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "message", "value": "={{ $json.fullPost }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "post-facebook",
+      "name": "Post to Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [900, 380]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\": \"post scheduled\", \"platform\": \"{{ $json.platform }}\"}"
+      },
+      "id": "respond-social",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    }
+  ],
+  "connections": {
+    "Social Post Webhook": { "main": [[{ "node": "Format Post", "type": "main", "index": 0 }]] },
+    "Format Post": { "main": [[{ "node": "Route by Platform", "type": "main", "index": 0 }]] },
+    "Route by Platform": {
+      "main": [
+        [{ "node": "Post to Instagram", "type": "main", "index": 0 }],
+        [{ "node": "Post to Facebook", "type": "main", "index": 0 }]
+      ]
+    },
+    "Post to Instagram": { "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]] },
+    "Post to Facebook": { "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["smart-business-suite"]
+}

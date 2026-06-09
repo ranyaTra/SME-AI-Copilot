@@ -1,0 +1,89 @@
+{
+  "name": "SBS — Lead Capture & Follow-up",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-capture",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-lead",
+      "name": "Lead Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "lead-capture"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.email }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "has-email",
+      "name": "Has Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sales@pixelcraft.tn",
+        "toEmail": "={{ $json.body.email }}",
+        "subject": "Thanks for your interest in PixelCraft Agency!",
+        "text": "Hi {{ $json.body.name }},\n\nThank you for reaching out about {{ $json.body.needs }}. Our team will contact you within 24 hours to discuss how we can help {{ $json.body.company }} grow.\n\nIn the meantime, feel free to reply with any questions.\n\nBest regards,\nThe PixelCraft Team",
+        "options": {}
+      },
+      "id": "send-welcome",
+      "name": "Send Welcome Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [680, 220]
+    },
+    {
+      "parameters": {
+        "channel": "#sales-leads",
+        "text": "🔥 New qualified lead!\n*Name:* {{ $json.body.name }}\n*Company:* {{ $json.body.company }}\n*Sector:* {{ $json.body.sector }}\n*Budget:* {{ $json.body.budget }}\n*Needs:* {{ $json.body.needs }}",
+        "otherOptions": {}
+      },
+      "id": "notify-slack",
+      "name": "Notify Sales Team (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [680, 380]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\": \"lead captured\", \"name\": \"{{ $json.body.name }}\"}"
+      },
+      "id": "respond",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Lead Webhook": { "main": [[{ "node": "Has Email?", "type": "main", "index": 0 }]] },
+    "Has Email?": {
+      "main": [
+        [
+          { "node": "Send Welcome Email", "type": "main", "index": 0 },
+          { "node": "Notify Sales Team (Slack)", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Send Welcome Email": { "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]] },
+    "Notify Sales Team (Slack)": { "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["smart-business-suite"]
+}

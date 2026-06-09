@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+  # ─── MongoDB ───────────────────────────────
+  mongodb:
+    image: mongo:7
+    container_name: sbs-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Python LLM Microservice ───────────────
+  llm-service:
+    build:
+      context: ./llm-service
+      dockerfile: Dockerfile
+    container_name: sbs-llm
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  # ─── Node.js Backend ───────────────────────
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: sbs-server
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/smart-business-suite
+      - LLM_SERVICE_URL=http://llm-service:8000
+      - PORT=5000
+      - NODE_ENV=production
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      llm-service:
+        condition: service_started
+
+  # ─── React Frontend (production build) ─────
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: sbs-client
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+
+volumes:
+  mongo_data:

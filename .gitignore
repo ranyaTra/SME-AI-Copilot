@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+venv/
+__pycache__/
+*.pyc
+
+# Env
+.env
+!.env.example
+
+# RAG vector store (rebuilt via ingest)
+llm-service/rag/chroma_db/
+
+# Build
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# n8n local data
+.n8n/
+
+client/node_modules/
+server/node_modules/
+llm-service/venv/
